@@ -234,6 +234,9 @@ def md5(p):
 
 def write_disc(n, fnt, txt, log=print):
     acd = patch_acdmain(disc.read(n, 'ACDMAIN.BIN'), log)
+    import cgsh
+    cg0 = disc.read(n, 'CGSH.BIN'); cg = cgsh.patch(cg0, log)
+    assert len(cg) == len(cg0)
     import winmenu
     win, nwin, bad = winmenu.patch(disc.read(n, 'WINDAT.DAT'), txt, log)
     assert not bad, ('메뉴 상자 자리 넘침', bad)
@@ -271,6 +274,8 @@ def write_disc(n, fnt, txt, log=print):
         put(fh, lba, acd)
         lba, sz = fs['WINDAT.DAT']; assert sz == len(win)
         put(fh, lba, win)
+        lba, sz = fs['CGSH.BIN']; assert sz == len(cg)
+        put(fh, lba, cg)                                   # 탐색(3D) 모드 글꼴·대사(tools/cgsh.py)
         # 동영상 자막(tools/moviesub.py → work/kr/<이름>.CPK, 원본 크기 0 채움) — 그 디스크에 있는 것만 제자리
         movs = {}
         for nm in sorted(fs):
@@ -299,7 +304,7 @@ def write_disc(n, fnt, txt, log=print):
     old_bin = disc.bin_path
     disc.bin_path = lambda k: dst
     try:
-        assert disc.read(n, 'STRDAT.TXT') == txt and disc.read(n, 'KANJI.FNT') == fnt and disc.read(n, 'ACDMAIN.BIN') == acd and disc.read(n, 'WINDAT.DAT') == win and all(disc.read(n, k) == v for k, v in movs.items())
+        assert disc.read(n, 'STRDAT.TXT') == txt and disc.read(n, 'KANJI.FNT') == fnt and disc.read(n, 'ACDMAIN.BIN') == acd and disc.read(n, 'WINDAT.DAT') == win and disc.read(n, 'CGSH.BIN') == cg and all(disc.read(n, k) == v for k, v in movs.items())
         assert disc.files(n)['STRDAT.TXT'] == (nl, len(txt))
     finally:
         disc.bin_path = old_bin
@@ -331,6 +336,8 @@ def main():
         _, k, bad = winmenu.patch(disc.read(n, 'WINDAT.DAT'), txt)
         assert not bad, ('메뉴 상자 자리 넘침', bad)
         print('WINDAT 메뉴 폭 %d곳 넓힘' % k)
+        import cgsh
+        cgsh.patch(disc.read(n, 'CGSH.BIN'))
     if '--write' not in sys.argv:
         print('(검사만)'); return
     for n in (0, 1):
