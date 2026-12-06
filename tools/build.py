@@ -37,8 +37,8 @@ def load_ko():
 
 
 def normalize(ko):
-    # 말줄임 «...» → 원문 관례 «・・・»(글꼴에 … 없음, ．는 칸 왼쪽 아래 점이라 «. . .» 로 벌어짐 — 하스피 스샷 12-06)
-    ko = re.sub(r'\.{2,}|…+', lambda m: '・' * (len(m.group()) if m.group()[0] == '.' else 3 * len(m.group())), ko)
+    # 말줄임 «...» → 한 칸 «…»(마침표 셋을 그린 새 글자 칸) — ．·・ 로 찍으면 칸마다 벌어짐(하스피 스샷 12-06 두 번)
+    ko = re.sub(r'\.{2,}', lambda m: '…' * max(1, round(len(m.group()) / 3)), ko)
     s = ''.join(HALF.get(c, c) for c in ko)
     s = re.sub('([' + re.escape(PUNCT) + '])' + SP + '(?=[^' + SP + '－])', r'\1', s)   # 부호 뒤 공백(새 줄 표시 공백 둘 이상·안내 앞은 아래서)
     return s
@@ -72,7 +72,10 @@ def wrap(s):
 
 
 def glyph(ch, g, m):
-    px = bdf.render(g[ord(ch)], m['ascent'], cell=16, shift_x=0, shift_y=-1)
+    if ch == '…':       # 한 칸에 마침표 셋(마침표와 같은 높이 9행, x 1·4·7) — 하스피 12-06 «・・・» 거절
+        px = [[1 if (y == 9 and x in (1, 4, 7)) else 0 for x in range(16)] for y in range(16)]
+    else:
+        px = bdf.render(g[ord(ch)], m['ascent'], cell=16, shift_x=0, shift_y=-1)
     for y in range(16):
         for x in range(16):
             if px[y][x] and not (y < 11 and x < 10):
@@ -97,11 +100,11 @@ def build_data(log=print):
     need = []
     for t in final.values():
         for ch in t:
-            if ('가' <= ch <= '힣' or ch == ',') and ch not in need:
+            if ('가' <= ch <= '힣' or ch in ',…') and ch not in need:
                 need.append(ch)
-    need.sort(key=lambda c: (c == ',', c))
+    need.sort(key=lambda c: (c in ',…', c))
     # 덮을 칸: 가나·한자(SJIS 0x829F~) 중 글꼴 있는 코드 — 남길 것: 기호·숫자·로마자·ー 등(0x829F 미만)과 번역에 남은 글자
-    keep = set(c for t in final.values() for c in t if not ('가' <= c <= '힣' or c == ','))
+    keep = set(c for t in final.values() for c in t if not ('가' <= c <= '힣' or c in ',…'))
     cand = []
     for i, gi in enumerate(tab):
         code = 0x8140 + i
